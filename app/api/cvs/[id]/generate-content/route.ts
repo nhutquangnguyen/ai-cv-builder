@@ -76,18 +76,27 @@ USER PROFILE:
 Name: ${profile?.full_name || 'User'}
 Summary: ${profile?.summary || 'Not provided'}
 
-Work Experiences:
+Work Experiences (MUST include ALL of these):
 ${workExperiences?.map(exp => `
+ID: ${exp.id}
 - ${exp.position_title} at ${exp.company_name} (${exp.start_date} to ${exp.is_current ? 'Present' : exp.end_date})
+  Location: ${exp.location || 'N/A'}
   Description: ${exp.description || 'N/A'}
   Achievements: ${Array.isArray(exp.achievements) ? (exp.achievements as string[]).join(', ') : 'N/A'}
   Technologies: ${Array.isArray(exp.technologies) ? (exp.technologies as string[]).join(', ') : 'N/A'}
 `).join('\n') || 'None'}
 
-Education:
-${education?.map(edu => `- ${edu.degree} in ${edu.field_of_study} from ${edu.institution_name}`).join('\n') || 'None'}
+Education (MUST include ALL of these):
+${education?.map(edu => `
+ID: ${edu.id}
+- ${edu.degree}${edu.field_of_study ? ` in ${edu.field_of_study}` : ''} from ${edu.institution_name}
+  Location: ${edu.location || 'N/A'}
+  Date: ${edu.start_date} to ${edu.is_current ? 'Present' : edu.end_date}
+  Grade: ${edu.grade || 'N/A'}
+  Description: ${edu.description || 'N/A'}
+`).join('\n') || 'None'}
 
-Skills: ${skills?.map(s => s.name).join(', ') || 'None'}
+Skills (MUST include ALL of these): ${skills?.map(s => s.name).join(', ') || 'None'}
 
 JOB DETAILS:
 Position: ${cv.position_title}
@@ -105,7 +114,7 @@ TASK: Generate optimized CV content in JSON format:
   "professional_summary": "2-3 sentence tailored summary highlighting relevant experience for THIS specific role",
   "selected_experiences": [
     {
-      "work_experience_id": "id from user's work experiences",
+      "work_experience_id": "EXACT ID from the Work Experiences list above",
       "tailored_title": "possibly adjusted title to match job requirements better",
       "tailored_description": "rewritten to emphasize relevant achievements and skills for this job",
       "highlighted_achievements": ["achievement 1 relevant to this job", "achievement 2"],
@@ -114,8 +123,8 @@ TASK: Generate optimized CV content in JSON format:
   ],
   "selected_education": [
     {
-      "education_id": "id from user's education",
-      "highlight": "what to emphasize about this education for this role",
+      "education_id": "EXACT ID from the Education list above",
+      "highlight": "what to emphasize about this education for this role (coursework, honors, etc.)",
       "order": 1
     }
   ],
@@ -133,14 +142,16 @@ TASK: Generate optimized CV content in JSON format:
   ]
 }
 
-IMPORTANT:
-- Only include the MOST RELEVANT work experiences (typically 2-4, not all)
-- Rewrite descriptions to match job requirements
-- Prioritize matching skills from recommendations
+CRITICAL REQUIREMENTS:
+- You MUST include an entry in "selected_experiences" for EVERY work experience listed above (use the exact ID shown)
+- You MUST include an entry in "selected_education" for EVERY education entry listed above (use the exact ID shown)
+- You MUST include ALL skills from the user's profile in "selected_skills"
+- Do NOT skip or filter out any work experiences or education
+- Use the EXACT ID values provided in the lists above
+- Rewrite descriptions to emphasize aspects relevant to this job while keeping all information
 - Keep it ATS-friendly (no fancy formatting in text)
-- Be specific and quantify achievements when possible
-- Use action verbs
-- Match the tone and requirements of the job description`
+- Use action verbs and professional language
+- Order experiences and education by date (most recent first, use order: 1, 2, 3...)`
 
     const response = await openai.chat.completions.create({
       model: 'gpt-4o',
@@ -150,6 +161,31 @@ IMPORTANT:
     })
 
     const generatedContent = JSON.parse(response.choices[0].message.content || '{}')
+
+    // Debug logging
+    console.log('=== CV GENERATION DEBUG ===')
+    console.log('Work Experiences in profile:', workExperiences?.length || 0)
+    console.log('Education in profile:', education?.length || 0)
+    console.log('Skills in profile:', skills?.length || 0)
+    console.log('Generated experiences:', generatedContent.selected_experiences?.length || 0)
+    console.log('Generated education:', generatedContent.selected_education?.length || 0)
+    console.log('Generated skills:', generatedContent.selected_skills?.length || 0)
+    console.log('Full generated content:', JSON.stringify(generatedContent, null, 2))
+
+    // Validation: Ensure all profile items are included
+    if (workExperiences && workExperiences.length > 0) {
+      if (!generatedContent.selected_experiences || generatedContent.selected_experiences.length !== workExperiences.length) {
+        console.error('WARNING: Not all work experiences were included by AI!')
+        console.error('Expected:', workExperiences.length, 'Got:', generatedContent.selected_experiences?.length || 0)
+      }
+    }
+
+    if (education && education.length > 0) {
+      if (!generatedContent.selected_education || generatedContent.selected_education.length !== education.length) {
+        console.error('WARNING: Not all education entries were included by AI!')
+        console.error('Expected:', education.length, 'Got:', generatedContent.selected_education?.length || 0)
+      }
+    }
 
     // Delete existing CV sections for this CV
     await supabase

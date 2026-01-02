@@ -73,11 +73,14 @@ Provide improved achievements using the SAME information, one per line. Return O
 IMPORTANT RULES:
 - DO NOT add new information about coursework, projects, honors, or activities that are not mentioned
 - DO NOT invent GPAs, grades, awards, or achievements
+- DO NOT repeat the degree name, institution name, or field of study (these are already shown separately)
+- The description should contain ONLY additional details like: relevant coursework, honors, activities, projects, GPA, or achievements
 - ONLY improve grammar, clarity, and word choice
 - Keep the same information, just make it more professional
 - Preserve all existing facts and details
+- If the current description starts with degree/institution/field information, REMOVE it and keep only the additional details
 
-Context:
+Context (DO NOT include this in output - already displayed separately):
 Degree: ${context?.degree || 'Not provided'}
 Institution: ${context?.institution || 'Not provided'}
 Field: ${context?.field || 'Not provided'}
@@ -85,7 +88,7 @@ Field: ${context?.field || 'Not provided'}
 Current Description:
 ${content}
 
-Provide an improved version using the SAME information. Keep it concise. Return ONLY the enhanced description, no additional text.`
+Provide an improved version that contains ONLY the additional details (NOT degree/institution/field). Keep it concise. Return ONLY the enhanced description, no additional text.`
         break
 
       default:

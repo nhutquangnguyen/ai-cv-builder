@@ -32,50 +32,71 @@ export async function POST(
       return NextResponse.json({ error: 'CV not found' }, { status: 404 })
     }
 
-    // Fetch user's profile data
-    const { data: profile } = await supabase
-      .from('profiles')
+    // Fetch CV sections (the actual tailored CV content)
+    const { data: cvSections } = await supabase
+      .from('cv_sections')
       .select('*')
-      .eq('id', user.id)
-      .single()
+      .eq('cv_id', id)
+      .order('section_order')
 
-    const { data: workExperiences } = await supabase
+    // If no CV sections exist, return error asking user to generate CV first
+    if (!cvSections || cvSections.length === 0) {
+      return NextResponse.json({
+        error: 'Please generate your CV content first before analyzing the match.'
+      }, { status: 400 })
+    }
+
+    // Fetch referenced work experiences and education for full context
+    const workExpIds = cvSections
+      .filter(s => s.section_type === 'experience' && s.work_experience_id)
+      .map(s => s.work_experience_id)
+
+    const educationIds = cvSections
+      .filter(s => s.section_type === 'education' && s.education_id)
+      .map(s => s.education_id)
+
+    const { data: workExperiences } = workExpIds.length > 0 ? await supabase
       .from('work_experiences')
       .select('*')
-      .eq('user_id', user.id)
+      .in('id', workExpIds) : { data: [] }
 
-    const { data: education } = await supabase
+    const { data: education } = educationIds.length > 0 ? await supabase
       .from('education')
       .select('*')
-      .eq('user_id', user.id)
+      .in('id', educationIds) : { data: [] }
 
-    const { data: skills } = await supabase
-      .from('skills')
-      .select('*')
-      .eq('user_id', user.id)
+    // Build CV profile from actual CV sections
+    const summarySections = cvSections.filter(s => s.section_type === 'summary')
+    const experienceSections = cvSections.filter(s => s.section_type === 'experience')
+    const educationSections = cvSections.filter(s => s.section_type === 'education')
+    const skillSections = cvSections.filter(s => s.section_type === 'skill')
 
-    // Prepare user profile summary for AI
     const userProfile = {
-      summary: profile?.summary || '',
-      workExperiences: workExperiences?.map(exp => ({
-        position: exp.position_title,
-        company: exp.company_name,
-        duration: `${exp.start_date} to ${exp.is_current ? 'Present' : exp.end_date}`,
-        description: exp.description,
-        achievements: exp.achievements,
-        technologies: exp.technologies,
-      })) || [],
-      education: education?.map(edu => ({
-        degree: edu.degree,
-        institution: edu.institution_name,
-        field: edu.field_of_study,
-      })) || [],
-      skills: skills?.map(skill => ({
-        name: skill.name,
-        category: skill.category,
-        proficiency: skill.proficiency_level,
-        years: skill.years_of_experience,
-      })) || [],
+      summary: summarySections.map(s => s.custom_content).join('\n\n') || '',
+      workExperiences: experienceSections.map(section => {
+        const exp = workExperiences?.find(w => w.id === section.work_experience_id)
+        return {
+          position: section.custom_title || exp?.position_title || '',
+          company: exp?.company_name || '',
+          duration: exp ? `${exp.start_date} to ${exp.is_current ? 'Present' : exp.end_date}` : '',
+          description: section.custom_content || exp?.description || '',
+          achievements: section.custom_data?.highlighted_achievements || exp?.achievements || [],
+          technologies: exp?.technologies || [],
+        }
+      }),
+      education: educationSections.map(section => {
+        const edu = education?.find(e => e.id === section.education_id)
+        return {
+          degree: edu?.degree || '',
+          institution: edu?.institution_name || '',
+          field: edu?.field_of_study || '',
+          highlight: section.custom_content || '',
+        }
+      }),
+      skills: skillSections.map(section => ({
+        category: section.custom_title || '',
+        skills: section.custom_data?.skills || [],
+      })),
     }
 
     // Step 1: Analyze job description
@@ -128,10 +149,12 @@ Be thorough and extract all relevant skills, requirements, and qualifications me
       return NextResponse.json({ error: 'Failed to save analysis' }, { status: 500 })
     }
 
-    // Step 2: Match profile against job requirements
-    const matchingPrompt = `You are an expert career advisor. Compare this candidate's profile with the job requirements and provide a detailed match analysis.
+    // Step 2: Match tailored CV against job requirements
+    const matchingPrompt = `You are an expert career advisor. Compare this candidate's tailored CV with the job requirements and provide a detailed match analysis.
 
-Candidate Profile:
+IMPORTANT: You are analyzing the ACTUAL TAILORED CV CONTENT, not the raw profile. This CV has been customized for this specific job.
+
+Tailored CV Content:
 ${JSON.stringify(userProfile, null, 2)}
 
 Job Requirements:
@@ -156,7 +179,7 @@ Provide a JSON response with:
   ]
 }
 
-Be honest in your assessment. Provide specific, actionable recommendations to improve the candidate's CV for this role.`
+Be honest in your assessment. Provide specific, actionable recommendations to improve this tailored CV for this role.`
 
     const matchingResponse = await openai.chat.completions.create({
       model: 'gpt-4o-mini',

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import UserMenu from '@/components/UserMenu'
 import UnifiedCVView from '@/components/cvs/UnifiedCVView'
 import DeleteCVButton from '@/components/cvs/DeleteCVButton'
+import ExportButton from '@/components/cvs/ExportButton'
 
 export default async function CVDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -114,7 +115,7 @@ export default async function CVDetailPage({ params }: { params: Promise<{ id: s
           </div>
 
           <div className="flex space-x-3">
-            <DeleteCVButton cvId={cv.id} />
+            <ExportButton cvId={cv.id} hasContent={cvSections && cvSections.length > 0} />
           </div>
         </div>
 
@@ -128,6 +129,17 @@ export default async function CVDetailPage({ params }: { params: Promise<{ id: s
           allEducation={allEducation || []}
           allSkills={allSkills || []}
         />
+
+        {/* Delete CV Section at Bottom */}
+        <div className="mt-12 border-t border-gray-200 pt-8">
+          <div className="bg-white shadow rounded-lg p-6">
+            <h3 className="text-lg font-medium text-gray-900 mb-2">Delete CV</h3>
+            <p className="text-sm text-gray-600 mb-4">
+              Once you delete this CV, it cannot be recovered. All associated data will be permanently removed.
+            </p>
+            <DeleteCVButton cvId={cv.id} />
+          </div>
+        </div>
       </div>
     </div>
   )

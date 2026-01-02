@@ -92,14 +92,15 @@ export default function ModernTemplate({
                       <div className="text-xs font-semibold mb-2 text-blue-100">
                         {section.custom_title}
                       </div>
-                      <div className="flex flex-wrap gap-1">
+                      <div className="flex flex-wrap gap-1.5">
                         {skills.map((skill: string, skillIdx: number) => (
-                          <span
+                          <div
                             key={skillIdx}
-                            className="px-2 py-0.5 bg-white/20 text-white text-xs rounded-full"
+                            className="px-3 py-1.5 bg-white/20 text-white text-xs rounded-full"
+                            style={{ lineHeight: '1' }}
                           >
                             {skill}
-                          </span>
+                          </div>
                         ))}
                       </div>
                     </div>
